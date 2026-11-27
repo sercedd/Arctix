@@ -1,0 +1,22 @@
+{
+  "name": "arctix",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @arctix/image",
+    "build": "npm run typecheck && npm run build -w @arctix/image",
+    "typecheck": "tsc -p packages/core && tsc -p apps/image",
+    "test": "vitest run",
+    "e2e": "node apps/image/e2e/smoke.mjs",
+    "e2e:bg": "node apps/image/e2e/bgremove.mjs",
+    "models": "python tools/birefnet/build.py"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,36 @@
+/* Arctix shared design tokens. Every Arctix app imports this so the suite looks and behaves as one family. */
+:root,
+:root[data-theme="dark"] {
+  --bg: #0f1115;
+  --panel: #171a20;
+  --panel-2: #1e222a;
+  --workspace: #0b0d10;
+  --line: #2a2f38;
+  --text: #e6e8ec;
+  --muted: #8b93a1;
+  --accent: #22d3ee;
+  --accent-ink: #062a31;
+  --danger: #f87171;
+  --warn: #fbbf24;
+  --focus: #67e8f9;
+  --radius: 6px;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --panel-2: #f0f2f5;
+  --workspace: #dfe2e7;
+  --line: #d6dae1;
+  --text: #16191f;
+  --muted: #5f6775;
+  --accent: #0891b2;
+  --accent-ink: #ffffff;
+  --danger: #dc2626;
+  --warn: #b45309;
+  --focus: #0e7490;
+  color-scheme: light;
+}

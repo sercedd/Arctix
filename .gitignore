@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# Built by tools/birefnet/build.py (hundreds of MB)
+apps/image/public/models/

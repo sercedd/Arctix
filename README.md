@@ -1,0 +1,64 @@
+<img src="assets/icon.svg" width="64" height="64" alt="">
+
+# Arctix
+
+A suite of creative applications for creators. The first app is **Arctix Image**, a
+layer-based editor built for YouTube thumbnails and graphics.
+
+## Arctix Image (v0.1)
+
+- Layers (image, text, shape) with 16 blend modes, opacity, lock, hide and drag reordering
+- 11 stackable, non-destructive effects: Drop Shadow, Outer Glow, Inner Glow, Stroke, Extrude (3D),
+  Color Adjust, Color Overlay, Gaussian Blur, Directional Blur, RGB Split, Film Grain
+- Effects browser: search, categories, favourites, recent items, live hover preview, built-in
+  and saved styles, and copy/paste of effect stacks
+- Text with bundled display fonts or imported fonts, gradient fills, tracking, leading and caps
+- Variants with a side-by-side **Feed preview** at approximate feed sizes, including the time badge
+- Export to PNG, JPEG or WebP at 0.5–3×, with the real file size and a warning above YouTube's 2 MB limit
+- `.arctix` project files (a zip with embedded images and fonts), autosave with crash recovery, undo and redo
+- Templates, document size presets, keyboard shortcuts (press `?`), and light and dark themes
+- Images can be dragged and dropped, pasted or imported from a file
+- **Background removal** with BiRefNet-lite on your GPU (WebGPU), stored as a non-destructive mask
+  you can toggle, undo or delete. Images are never uploaded.
+
+## Develop
+
+Requires Node 24.
+
+```sh
+npm install
+npm run models     # once: builds the background-removal model (needs Python 3.12 and
+                   # `pip install -r tools/birefnet/requirements.txt`; downloads ~340 MB)
+npm run dev        # http://localhost:5173
+npm test           # unit tests (vitest)
+npm run build      # typecheck + production build to apps/image/dist
+npm run e2e        # browser smoke test against the running dev server (Edge; set BROWSER=path otherwise)
+npm run e2e:bg     # background-removal test (needs WebGPU and the built model)
+```
+
+### Deploying
+
+The server must send `Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp` (`vite preview` already does), and serve
+`models/` from the build. See `docs/adr/0002-background-removal.md`.
+
+## Layout
+
+```
+packages/core   shared: undo history, .arctix project container, autosave store, design tokens
+apps/image      Arctix Image: document model, Canvas 2D renderer, effects, React UI
+tools/birefnet  builds the patched, verified BiRefNet model that Arctix Image serves
+docs/research   competitive and technical research
+docs/adr        architecture decisions
+```
+
+## Known limitations
+
+- Background removal needs WebGPU. There is no CPU fallback, because BiRefNet at 1024² exceeds
+  the WASM memory limit. There is no refine brush yet.
+- No painted masks, selections, brushes or adjustment layers yet (planned; see
+  `docs/research/arctix-image.md`).
+- Tested in Chromium (Edge). Canvas `filter`, which blur and colour effects rely on, is not
+  available in every Safari version.
+- Feed preview widths are approximations, not measured from YouTube.
+- Saved styles and favourites are stored per browser and are not yet exportable.
