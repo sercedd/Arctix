@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { assets } from '../assets';
 import { bgState, gpuSupport, MODEL_MB, removeBackground } from '../bgremove';
+import { BRUSH_LIMITS, brush } from '../maskbrush';
 import type { Dtype } from '../bgremove/protocol';
 import { EFFECTS, EFFECT_LIST } from '../effects';
 import { BLEND_MODES, makeEffect, type Effect, type ImageLayer, type Layer, type Paint, type ParamValue } from '../model';
@@ -99,6 +100,7 @@ function CutoutProps({ layer: l }: { layer: ImageLayer }) {
     const t = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, [mine, bg.phase]);
+  const tool = useEditor((s) => s.ui.tool);
   const [dtype, setDtype] = useState<Dtype | null | undefined>(undefined);
   useEffect(() => { void gpuSupport().then(setDtype); }, []);
 
@@ -119,7 +121,7 @@ function CutoutProps({ layer: l }: { layer: ImageLayer }) {
   const elapsed = Math.round((performance.now() - bg.startedAt) / 1000);
   const label = mine && bg.phase === 'downloading' ? `Downloading model… ${bg.total ? `${mb(bg.loaded)} / ${mb(bg.total)} MB` : ''}`
     : mine && bg.phase === 'running' ? `Finding the subject… ${elapsed} s`
-    : busy ? 'Busy with another layer…' : l.mask ? 'Run again' : 'Remove background';
+    : busy ? 'Busy with another layer…' : l.mask ? 'Re-run background removal' : 'Remove background';
   return (
     <>
       <h4>Cut-out</h4>
@@ -134,6 +136,11 @@ function CutoutProps({ layer: l }: { layer: ImageLayer }) {
       {mine && bg.phase === 'downloading' && bg.total > 0 && <progress className="bar" max={bg.total} value={bg.loaded} />}
       {mine && bg.phase === 'running' && <progress className="bar" />}
       {mine && bg.phase === 'error' && <p className="error-box" role="alert">{bg.error}</p>}
+      <button className={`btn cutout-btn ${tool === 'mask' ? 'on' : ''}`} aria-pressed={tool === 'mask'}
+        onClick={() => editor.setUI({ tool: tool === 'mask' ? 'move' : 'mask' })}>
+        {tool === 'mask' ? 'Done refining' : l.mask ? 'Refine with brush (B)' : 'Paint a mask (B)'}
+      </button>
+      {tool === 'mask' && <BrushControls />}
       {dtype === null ? (
         <p className="hint">Background removal needs WebGPU, which this browser or graphics driver does not provide.</p>
       ) : (
@@ -143,6 +150,27 @@ function CutoutProps({ layer: l }: { layer: ImageLayer }) {
         </p>
       )}
     </>
+  );
+}
+
+function BrushControls() {
+  const b = useSyncExternalStore(brush.subscribe, brush.get);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest' }); }, []);
+  return (
+    <div className="brush-controls" ref={ref}>
+      <div className="seg brush-mode" role="radiogroup" aria-label="Brush mode">
+        <button role="radio" aria-checked={b.mode === 'erase'} className={b.mode === 'erase' ? 'on' : ''} onClick={() => brush.set({ mode: 'erase' })}>Erase</button>
+        <button role="radio" aria-checked={b.mode === 'restore'} className={b.mode === 'restore' ? 'on' : ''} onClick={() => brush.set({ mode: 'restore' })}>Restore</button>
+      </div>
+      <NumberField label="Size" value={b.size} min={BRUSH_LIMITS.size[0]} max={BRUSH_LIMITS.size[1]} unit="px" onChange={(size) => brush.set({ size })} />
+      <NumberField label="Hardness" value={Math.round(b.hardness * 100)} min={0} max={100} unit="%" onChange={(v) => brush.set({ hardness: v / 100 })} />
+      <NumberField label="Strength" value={Math.round(b.strength * 100)} min={5} max={100} unit="%" onChange={(v) => brush.set({ strength: v / 100 })} />
+      <Row label="">
+        <label className="check"><input type="checkbox" checked={b.overlay} onChange={(e) => brush.set({ overlay: e.target.checked })} /> Show removed areas in red</label>
+      </Row>
+      <p className="hint">Paint on the canvas. X swaps Erase and Restore, and [ ] change the size. Each stroke is one undo step. Use low strength with a soft brush for hair.</p>
+    </div>
   );
 }
 

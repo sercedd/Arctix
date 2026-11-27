@@ -160,7 +160,7 @@ function ExportDialog() {
 }
 
 const SHORTCUTS: [string, string][] = [
-  ['V / T / R / E / H', 'Move, Text, Rectangle, Ellipse, Hand tools'],
+  ['V / T / R / E / B / H', 'Move, Text, Rectangle, Ellipse, Mask brush, Hand tools'],
   ['Space + drag, middle drag', 'Pan'],
   ['Ctrl + wheel, Ctrl + = / −', 'Zoom'],
   ['Ctrl + 0 / Ctrl + 1', 'Fit / 100%'],
@@ -177,6 +177,7 @@ const SHORTCUTS: [string, string][] = [
   ['Shift while scaling / rotating', 'Free scale / snap to 15°'],
   ['Alt while moving', 'Turn off centre snapping'],
   ['Double-click text', 'Edit text'],
+  ['X / [ / ]', 'Mask brush: swap Erase and Restore, smaller, bigger'],
   ['P', 'Toggle feed preview'],
   ['Esc', 'Deselect'],
 ];

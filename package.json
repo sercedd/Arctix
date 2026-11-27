@@ -11,7 +11,7 @@
     "build": "npm run typecheck && npm run build -w @arctix/image",
     "typecheck": "tsc -p packages/core && tsc -p apps/image",
     "test": "vitest run",
-    "e2e": "node apps/image/e2e/smoke.mjs",
+    "e2e": "node apps/image/e2e/smoke.mjs && node apps/image/e2e/brush.mjs",
     "e2e:bg": "node apps/image/e2e/bgremove.mjs",
     "models": "python tools/birefnet/build.py"
   },

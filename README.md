@@ -20,6 +20,8 @@ layer-based editor built for YouTube thumbnails and graphics.
 - Images can be dragged and dropped, pasted or imported from a file
 - **Background removal** with BiRefNet-lite on your GPU (WebGPU), stored as a non-destructive mask
   you can toggle, undo or delete. Images are never uploaded.
+- **Mask refine brush** (B): Erase and Restore with size, hardness and strength, a red overlay
+  showing removed areas, and one undo step per stroke. Works on AI masks or as plain manual masking.
 
 ## Develop
 
@@ -55,7 +57,7 @@ docs/adr        architecture decisions
 ## Known limitations
 
 - Background removal needs WebGPU. There is no CPU fallback, because BiRefNet at 1024² exceeds
-  the WASM memory limit. There is no refine brush yet.
+  the WASM memory limit.
 - No painted masks, selections, brushes or adjustment layers yet (planned; see
   `docs/research/arctix-image.md`).
 - Tested in Chromium (Edge). Canvas `filter`, which blur and colour effects rely on, is not

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { discardRecovery, getRecovery, importFiles, openProjectBytes, saveProject, scheduleAutosave, userError, type Recovery } from '../io';
+import { brush } from '../maskbrush';
 import { editor, useEditor, type Tool } from '../store';
 import { Icon, Toasts, toast } from './controls';
 import { Dialogs } from './Dialogs';
@@ -14,6 +15,7 @@ const TOOLS: { id: Tool; icon: Parameters<typeof Icon>[0]['name']; label: string
   { id: 'text', icon: 'text', label: 'Text', key: 'T' },
   { id: 'rect', icon: 'rect', label: 'Rectangle', key: 'R' },
   { id: 'ellipse', icon: 'ellipse', label: 'Ellipse', key: 'E' },
+  { id: 'mask', icon: 'brush', label: 'Mask brush', key: 'B' },
   { id: 'hand', icon: 'hand', label: 'Hand', key: 'H' },
 ];
 
@@ -85,6 +87,11 @@ export function App() {
         const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
         editor.updateLayer(sel.id, { x: sel.x + dx, y: sel.y + dy }, `nudge:${sel.id}`);
         return;
+      }
+      if (editor.ui.tool === 'mask') {
+        const b = brush.get();
+        if (k === 'x') { brush.set({ mode: b.mode === 'erase' ? 'restore' : 'erase' }); return; }
+        if (e.key === '[' || e.key === ']') { brush.set({ size: e.key === ']' ? b.size * 1.25 + 1 : b.size / 1.25 }); return; }
       }
       if (k === 'p') { editor.setUI({ mode: editor.ui.mode === 'edit' ? 'preview' : 'edit', preview: null }); return; }
       const tool = TOOLS.find((t) => t.key.toLowerCase() === k);

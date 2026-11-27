@@ -99,5 +99,23 @@ await exportPng('reopened.png');
 const reopened = await sample('reopened.png', pts);
 check(reopened.every((c, i) => dist(c, after[i]) < 6), 'mask survives save and reopen');
 
+// Refine the AI mask by hand: a Restore stroke over removed background brings it back.
+await page.locator('.layer .name', { hasText: /^photo$/ }).click(); // reopening clears the selection
+await page.evaluate(() => document.activeElement?.blur());
+await page.keyboard.press('b');
+await page.click('.brush-mode button:has-text("Restore")');
+const box = await page.locator('.viewport canvas').boundingBox();
+const zoom = parseInt(await page.textContent('.btn.zoom')) / 100;
+const screen = (x, y) => [box.x + (box.width - 1280 * zoom) / 2 + x * zoom, box.y + (box.height - 720 * zoom) / 2 + y * zoom];
+const [sx, sy] = screen(P.bg[0] - 40, P.bg[1]);
+await page.mouse.move(sx, sy);
+await page.mouse.down();
+for (let i = 1; i <= 8; i++) await page.mouse.move(sx + i * 10 * zoom, sy);
+await page.mouse.up();
+await page.waitForTimeout(500);
+await exportPng('refined.png');
+const refined = await sample('refined.png', pts);
+check(dist(refined[0], before[0]) < 8 && dist(refined[1], after[1]) < 6, 'Restore brush on the AI mask brings back only the painted area');
+
 check(errors.length === 0, `console errors: ${JSON.stringify(errors)}`);
 await ctx.close();

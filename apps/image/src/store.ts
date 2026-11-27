@@ -4,7 +4,7 @@ import { cloneDesign, cloneLayer, makeEffect, newProject, type Design, type Effe
 
 /** Editor state: the project lives in undo history; view and selection state do not. */
 
-export type Tool = 'move' | 'text' | 'rect' | 'ellipse' | 'hand';
+export type Tool = 'move' | 'text' | 'rect' | 'ellipse' | 'hand' | 'mask';
 
 export interface UI {
   selection: string | null;

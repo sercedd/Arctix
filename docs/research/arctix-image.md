@@ -108,7 +108,7 @@ Fontsource packages of Anton, Bebas Neue, Montserrat and Inter (OFL-1.1) and Luc
 
 ## 8. Prioritised plan
 
-1. **Cut-out refinement:** a brush to add to or erase from the BiRefNet mask, plus feathering and choke. Background removal itself shipped in v0.2.
+1. **Cut-out refinement:** feathering and choke for the whole mask, and edge-aware refining for hair. The refine brush shipped after v0.2, and background removal in v0.2.
 2. **Adjustment layers:** curves, levels, colour balance and LUT, applied to everything below.
 3. **Selection and masks:** layer masks, clipping masks, rectangle and lasso selection.
 4. **WebGL effects backend:** bevel and emboss, light rays, lens flare, displacement, faster blur.

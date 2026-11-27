@@ -1,17 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { assets } from '../assets';
-import { apply, hitBox, invert, layerMatrix, makeShape, makeText, type Layer } from '../model';
+import { beginStroke, brush, endStroke, removedOverlay, strokeTo } from '../maskbrush';
+import { apply, hitBox, invert, layerMatrix, makeShape, makeText, type ImageLayer, type Layer } from '../model';
 import { layerSize, renderDesign } from '../render';
 import { editor } from '../store';
+import { toast } from './controls';
 
-/** The canvas: draws the document at the current zoom and handles select, move, scale, rotate, draw and pan. */
+/** The canvas: draws the document at the current zoom and handles select, move, scale, rotate, draw, mask painting and pan. */
 
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; px: number; py: number }
   | { kind: 'move'; id: string; dx: number; dy: number; key: string }
   | { kind: 'scale'; id: string; cx: number; cy: number; startDist: number; sx0: number; sy0: number; w: number; h: number; rot: number; key: string }
   | { kind: 'rotate'; id: string; cx: number; cy: number; a0: number; r0: number; key: string }
-  | { kind: 'draw'; id: string; x0: number; y0: number; key: string };
+  | { kind: 'draw'; id: string; x0: number; y0: number; key: string }
+  | { kind: 'paint'; id: string };
 
 const HANDLE = 5;
 const ROT_OFFSET = 28;
@@ -36,6 +39,8 @@ export function Viewport() {
     let guides: { x?: number; y?: number } = {};
     let hover: string | null = null;
     let space = false;
+    /** Last pointer position on the canvas (screen px), for the brush cursor. */
+    let pointer: { x: number; y: number } | null = null;
     let size = { w: 1, h: 1 };
 
     const view = () => editor.ui;
@@ -77,6 +82,21 @@ export function Viewport() {
       g.imageSmoothingQuality = 'high';
       g.drawImage(composite, px, py, W, H);
 
+      const sel = editor.selected;
+      const painting = ui.tool === 'mask' && ui.mode === 'edit';
+      if (painting && sel?.type === 'image' && sel.visible && brush.get().overlay) {
+        // Quick-mask view: removed areas of the layer show their original pixels tinted red.
+        const ov = removedOverlay(sel);
+        if (ov) {
+          g.save();
+          g.transform(ui.zoom, 0, 0, ui.zoom, px, py);
+          g.transform(...layerMatrix(sel));
+          g.globalAlpha = 0.75;
+          g.drawImage(ov, -sel.width / 2, -sel.height / 2, sel.width, sel.height);
+          g.restore();
+        }
+      }
+
       const accent = styles.getPropertyValue('--accent').trim() || '#22d3ee';
       const outline = (l: Layer, width: number) => {
         const pts = corners(l).map(toScreen);
@@ -92,10 +112,9 @@ export function Viewport() {
         const l = d.layers.find((x) => x.id === hover);
         if (l) outline(l, 1);
       }
-      const sel = editor.selected;
       if (sel && sel.visible && ui.mode === 'edit') {
         const pts = outline(sel, 1.5);
-        if (!sel.locked) {
+        if (!sel.locked && !painting) {
           const top = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
           const c = { x: (pts[0].x + pts[2].x) / 2, y: (pts[0].y + pts[2].y) / 2 };
           const len = Math.hypot(top.x - c.x, top.y - c.y) || 1;
@@ -112,6 +131,21 @@ export function Viewport() {
       if (guides.x !== undefined) { const x = toScreen({ x: guides.x, y: 0 }).x; g.beginPath(); g.moveTo(x, py); g.lineTo(x, py + H); g.stroke(); }
       if (guides.y !== undefined) { const y = toScreen({ x: 0, y: guides.y }).y; g.beginPath(); g.moveTo(px, y); g.lineTo(px + W, y); g.stroke(); }
       g.setLineDash([]);
+
+      if (painting && pointer && !space) {
+        // Brush cursor: a two-tone ring sized to the brush, so it reads on light and dark pixels.
+        const b = brush.get(), r = Math.max(1, (b.size / 2) * ui.zoom);
+        g.lineWidth = 1;
+        g.strokeStyle = 'rgba(0,0,0,0.8)';
+        g.beginPath(); g.arc(pointer.x, pointer.y, r + 1, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = b.mode === 'erase' ? '#ff6b8b' : '#7dffb0';
+        g.beginPath(); g.arc(pointer.x, pointer.y, r, 0, Math.PI * 2); g.stroke();
+        if (b.hardness < 0.95) {
+          g.setLineDash([2, 3]);
+          g.beginPath(); g.arc(pointer.x, pointer.y, Math.max(1, r * b.hardness), 0, Math.PI * 2); g.stroke();
+          g.setLineDash([]);
+        }
+      }
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(draw); };
 
@@ -136,6 +170,7 @@ export function Viewport() {
       schedule();
     });
     const unsubAssets = assets.subscribe(schedule);
+    const unsubBrush = brush.subscribe(schedule);
     // Workspace colours come from theme tokens, so redraw when the theme flips.
     const themeObserver = new MutationObserver(schedule);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -180,6 +215,13 @@ export function Viewport() {
         return;
       }
       if (e.button !== 0) return;
+      if (tool === 'mask') {
+        const sel = editor.selected;
+        if (sel?.type !== 'image') { toast('Select an image layer to refine its mask.'); return; }
+        if (sel.locked || !sel.visible) { toast('Unlock and show the layer to paint its mask.'); return; }
+        if (beginStroke(sel, p)) { drag = { kind: 'paint', id: sel.id }; schedule(); }
+        return;
+      }
       if (tool === 'text') {
         const t = { ...makeText(p.x, p.y, 'NEW TEXT'), size: Math.round(editor.design.height * 0.14) };
         editor.addLayer(t);
@@ -213,6 +255,15 @@ export function Viewport() {
 
     const move = (e: PointerEvent) => {
       const s = local(e), p = toDoc(s.x, s.y);
+      pointer = s;
+      if (editor.ui.tool === 'mask') {
+        el.style.cursor = space ? 'grab' : 'none';
+        if (drag?.kind === 'paint') {
+          const l = editor.design.layers.find((x) => x.id === (drag as { id: string }).id);
+          if (l?.type === 'image') strokeTo(l as ImageLayer, p);
+        }
+        if (drag?.kind !== 'pan') { schedule(); return; }
+      }
       if (!drag) {
         const h = editor.ui.tool === 'move' ? handleAt(s.x, s.y) : null;
         el.style.cursor = space || editor.ui.tool === 'hand' ? 'grab' : h?.kind === 'rotate' ? 'alias' : h ? 'nwse-resize'
@@ -257,6 +308,8 @@ export function Viewport() {
           editor.updateLayer(drag.id, { rotation: Math.round(r * 10) / 10 }, drag.key);
           break;
         }
+        case 'paint':
+          break;
         case 'draw': {
           let w = Math.abs(p.x - drag.x0), h = Math.abs(p.y - drag.y0);
           if (e.shiftKey) w = h = Math.max(w, h);
@@ -268,6 +321,7 @@ export function Viewport() {
     };
 
     const up = () => {
+      if (drag?.kind === 'paint') endStroke().catch((err) => toast(`Mask update failed: ${(err as Error).message}`, 'error'));
       if (drag?.kind === 'draw') {
         const l = editor.design.layers.find((x) => x.id === (drag as { id: string }).id);
         if (l && l.type === 'shape' && l.width < 4 && l.height < 4) {
@@ -317,13 +371,13 @@ export function Viewport() {
     el.addEventListener('pointercancel', up, opt);
     el.addEventListener('wheel', wheel, { passive: false, signal: ac.signal });
     el.addEventListener('dblclick', dbl, opt);
-    el.addEventListener('pointerleave', () => { if (!drag && hover) { hover = null; schedule(); } }, opt);
+    el.addEventListener('pointerleave', () => { pointer = null; if (!drag && hover) hover = null; schedule(); }, opt);
     window.addEventListener('keydown', keyDown, opt);
     window.addEventListener('keyup', keyUp, opt);
     window.addEventListener('arctix:zoom', zoomTo, opt);
     return () => {
       ac.abort();
-      ro.disconnect(); themeObserver.disconnect(); unsubEditor(); unsubAssets();
+      ro.disconnect(); themeObserver.disconnect(); unsubEditor(); unsubAssets(); unsubBrush();
       cancelAnimationFrame(frame);
     };
   }, []);

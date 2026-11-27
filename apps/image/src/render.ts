@@ -1,5 +1,6 @@
 import { assets } from './assets';
 import { EFFECTS, blank, css, ctx2d } from './effects';
+import { liveMask } from './maskbrush';
 import { layerMatrix, type Design, type Effect, type ImageLayer, type Layer, type Paint, type TextLayer } from './model';
 
 /** Renders designs with Canvas 2D. Each layer is rasterised in document space, run through its effects, then composited. */
@@ -76,7 +77,8 @@ function maskedImage(l: ImageLayer): CanvasImageSource | undefined {
 
 function drawContent(g: CanvasRenderingContext2D, l: Layer) {
   if (l.type === 'image') {
-    const img = maskedImage(l);
+    // While the refine brush is painting, show its working mask instead of the committed one.
+    const img = liveMask(l.id)?.masked ?? maskedImage(l);
     if (img) g.drawImage(img, -l.width / 2, -l.height / 2, l.width, l.height);
     else {
       g.fillStyle = 'rgba(255,0,80,0.25)';
@@ -115,7 +117,7 @@ export function renderLayer(l: Layer, d: Design, s: number, effects: Effect[] = 
 
 // Layers are immutable, so an unchanged layer object can reuse its last raster.
 // ponytail: full-document buffers per layer (~3.7 MB each at 1280×720); crop to layer bounds if projects get large.
-const cache = new WeakMap<Layer, { s: number; v: number; dw: number; dh: number; effects: Effect[]; canvas: HTMLCanvasElement }>();
+const cache = new WeakMap<Layer, { s: number; v: number; lv: number; dw: number; dh: number; effects: Effect[]; canvas: HTMLCanvasElement }>();
 
 export interface RenderOptions {
   scale?: number;
@@ -133,9 +135,10 @@ export function renderDesign(d: Design, opts: RenderOptions = {}): HTMLCanvasEle
   for (const l of d.layers) {
     if (!l.visible || opts.hidden?.has(l.id)) continue;
     const effects = opts.preview?.layerId === l.id ? opts.preview.effects : l.effects;
+    const lv = liveMask(l.id)?.version ?? -1;
     let hit = cache.get(l);
-    if (!hit || hit.s !== s || hit.v !== assets.version || hit.effects !== effects || hit.dw !== d.width || hit.dh !== d.height) {
-      hit = { s, v: assets.version, dw: d.width, dh: d.height, effects, canvas: renderLayer(l, d, s, effects) };
+    if (!hit || hit.s !== s || hit.v !== assets.version || hit.lv !== lv || hit.effects !== effects || hit.dw !== d.width || hit.dh !== d.height) {
+      hit = { s, v: assets.version, lv, dw: d.width, dh: d.height, effects, canvas: renderLayer(l, d, s, effects) };
       cache.set(l, hit);
     }
     g.globalAlpha = l.opacity;
