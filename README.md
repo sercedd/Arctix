@@ -1,11 +1,12 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
-
-# Arctix
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/arctix-logo-dark.png">
+  <img src="assets/logo/arctix-logo-light.png" alt="Arctix: creative tools for creators" width="440">
+</picture>
 
 A suite of creative applications for creators. The first app is **Arctix Image**, a
 layer-based editor built for YouTube thumbnails and graphics.
 
-## Arctix Image (v0.1)
+## Arctix Image
 
 - Layers (image, text, shape) with 16 blend modes, opacity, lock, hide and drag reordering
 - 11 stackable, non-destructive effects: Drop Shadow, Outer Glow, Inner Glow, Stroke, Extrude (3D),
@@ -38,6 +39,17 @@ npm run e2e        # browser smoke test against the running dev server (Edge; se
 npm run e2e:bg     # background-removal test (needs WebGPU and the built model)
 ```
 
+### Desktop app
+
+```sh
+npm run desktop:dev     # the app in a native window, with hot reload
+npm run desktop:build   # a Windows installer in apps/image/src-tauri/target/release/bundle/nsis
+```
+
+Every push to `main` that changes the app builds a signed installer on GitHub Actions and
+publishes it as the latest release. Installed copies update themselves on the next launch.
+See [docs/desktop.md](docs/desktop.md), including the one-time signing-key setup.
+
 ### Deploying
 
 The server must send `Cross-Origin-Opener-Policy: same-origin` and
@@ -49,6 +61,8 @@ The server must send `Cross-Origin-Opener-Policy: same-origin` and
 ```
 packages/core   shared: undo history, .arctix project container, autosave store, design tokens
 apps/image      Arctix Image: document model, Canvas 2D renderer, effects, React UI
+apps/image/src-tauri  desktop shell (Tauri 2): window, auto-updater, model download
+assets/logo     brand: mark (SVG, 1024 px PNG) and wordmark lockups
 tools/birefnet  builds the patched, verified BiRefNet model that Arctix Image serves
 docs/research   competitive and technical research
 docs/adr        architecture decisions

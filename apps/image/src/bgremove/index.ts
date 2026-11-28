@@ -1,3 +1,4 @@
+import { isDesktop, modelBase } from '../desktop';
 import type { Dtype, FromWorker } from './protocol';
 
 /**
@@ -46,6 +47,13 @@ function getWorker(): Worker {
     if (m.type === 'done') p?.resolve(m);
     else p?.reject(new Error(m.message));
   };
+  if (isDesktop) {
+    // The desktop app downloads model files in Rust (first use only) and reports progress as events.
+    void import('@tauri-apps/api/event').then(({ listen }) =>
+      listen<{ file: string; loaded: number; total: number }>('model-download', ({ payload }) => {
+        if (payload.file.endsWith('.onnx')) set({ phase: 'downloading', loaded: payload.loaded, total: payload.total });
+      }));
+  }
   worker.onerror = (e) => {
     // A crashed worker (e.g. GPU device lost) rejects everything in flight; the next call starts a fresh one.
     pending.forEach((p) => p.reject(new Error(e.message || 'The background-removal worker crashed.')));
@@ -81,16 +89,18 @@ export async function removeBackground(img: HTMLImageElement, layerId: string): 
     }
     set({ dtype });
     // Missing files would otherwise come back as the app's HTML page and fail with a confusing parse error.
-    const cfg = await fetch(`${import.meta.env.BASE_URL}models/birefnet-lite-1024/config.json`).catch(() => null);
+    const cfg = await fetch(`${modelBase}birefnet-lite-1024/config.json`).catch(() => null);
     if (!cfg?.ok || !cfg.headers.get('content-type')?.includes('json')) {
-      throw new Error('The background-removal model is not installed on this server (developers: run `npm run models`).');
+      throw new Error(isDesktop
+        ? `Could not get the background-removal model${cfg ? `: ${await cfg.text()}` : ''}. Check your internet connection; it is downloaded once on first use.`
+        : 'The background-removal model is not installed on this server (developers: run `npm run models`).');
     }
     // The model takes a fixed 1024×1024 input, so resize here once with good filtering.
     const bitmap = await createImageBitmap(img, { resizeWidth: MODEL_SIZE, resizeHeight: MODEL_SIZE, resizeQuality: 'high' });
     const id = ++seq;
     const done = await new Promise<Extract<FromWorker, { type: 'done' }>>((resolve, reject) => {
       pending.set(id, { resolve, reject });
-      getWorker().postMessage({ id, image: bitmap, dtype }, [bitmap]);
+      getWorker().postMessage({ id, image: bitmap, dtype, modelBase }, [bitmap]);
     });
     set({ lastMs: done.ms });
     const png = await matteToPng(done.matte, done.width, done.height, img.naturalWidth, img.naturalHeight);

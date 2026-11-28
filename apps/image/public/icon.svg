@@ -1,4 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#059669"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">A</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Arctix</title>
+  <defs>
+    <linearGradient id="ax-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#141c40"/><stop offset="1" stop-color="#090b18"/></linearGradient>
+    <linearGradient id="ax-lt" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#ecfeff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+    <linearGradient id="ax-dk" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+    <radialGradient id="ax-glow"><stop offset="0" stop-color="#a5f3fc" stop-opacity="0.55"/><stop offset="1" stop-color="#a5f3fc" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#ax-bg)"/>
+  <path d="M256 64 L92 444 L192 444 L256 262 Z" fill="url(#ax-lt)"/>
+  <path d="M256 64 L420 444 L320 444 L256 262 Z" fill="url(#ax-dk)"/>
+  <path d="M256 64 L256 262 L224 352 L210 330 Z" fill="#ffffff" opacity="0.35"/>
+  <circle cx="256" cy="384" r="72" fill="url(#ax-glow)"/>
+  <path d="M256 324 Q262 377 300 384 Q262 391 256 444 Q250 391 212 384 Q250 377 256 324 Z" fill="#ffffff"/>
 </svg>

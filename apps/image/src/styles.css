@@ -201,3 +201,7 @@ textarea { resize: vertical; font-family: var(--font); margin-bottom: 6px; }
 .brush-controls { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); }
 .brush-mode { display: flex; margin: 0 0 6px; }
 .brush-mode button { flex: 1; }
+.update-banner { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+
+/* Thin, themed scrollbars (WebView2 on Windows otherwise draws classic ones). */
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
