@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { MAX_DIMENSION, type Design } from '../model';
 import { SIZES, TEMPLATES } from '../presets';
 import { exportBlob } from '../render';
+import { appVersion } from '../desktop';
 import { download, newDocument } from '../io';
 import { editor, useEditor } from '../store';
 import { toast } from './controls';
@@ -183,12 +184,14 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 function ShortcutsDialog() {
+  const [version, setVersion] = useState('');
+  useEffect(() => { void appVersion().then(setVersion); }, []);
   return (
     <Modal title="Keyboard shortcuts" onClose={close}>
       <table className="shortcuts"><tbody>
         {SHORTCUTS.map(([k, v]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{v}</td></tr>)}
       </tbody></table>
-      <p className="muted">On macOS use Cmd in place of Ctrl.</p>
+      <p className="muted">On macOS use Cmd in place of Ctrl. Arctix Image {version}</p>
     </Modal>
   );
 }

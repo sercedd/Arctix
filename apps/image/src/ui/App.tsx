@@ -8,6 +8,7 @@ import { EffectsBrowser } from './EffectsBrowser';
 import { Inspector } from './Inspector';
 import { LayersPanel } from './LayersPanel';
 import { PreviewMode } from './PreviewMode';
+import { UpdateBanner } from './UpdateBanner';
 import { Viewport } from './Viewport';
 
 const TOOLS: { id: Tool; icon: Parameters<typeof Icon>[0]['name']; label: string; key: string }[] = [
@@ -167,6 +168,7 @@ export function App() {
       </aside>
 
       <main className="stage">
+        <UpdateBanner />
         {recovery && (
           <div className="banner" role="alert">
             Unsaved work from {new Date(recovery.savedAt).toLocaleString()} ({recovery.name}) was found.

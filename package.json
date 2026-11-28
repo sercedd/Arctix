@@ -13,7 +13,9 @@
     "test": "vitest run",
     "e2e": "node apps/image/e2e/smoke.mjs && node apps/image/e2e/brush.mjs",
     "e2e:bg": "node apps/image/e2e/bgremove.mjs",
-    "models": "python tools/birefnet/build.py"
+    "models": "python tools/birefnet/build.py",
+    "desktop:dev": "npm run tauri -w @arctix/image -- dev",
+    "desktop:build": "npm run tauri -w @arctix/image -- build"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

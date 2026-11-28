@@ -81,11 +81,15 @@ export function newDocument() { fileHandle = null; }
 // ---------- Autosave and recovery ----------
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+const writeAutosave = () => kvSet(AUTOSAVE_KEY, { bytes: projectBytes(), savedAt: Date.now(), name: editor.project.name });
 export function scheduleAutosave() {
   clearTimeout(timer);
-  timer = setTimeout(() => {
-    kvSet(AUTOSAVE_KEY, { bytes: projectBytes(), savedAt: Date.now(), name: editor.project.name }).catch((e) => console.warn('Autosave failed', e));
-  }, 1500);
+  timer = setTimeout(() => { writeAutosave().catch((e) => console.warn('Autosave failed', e)); }, 1500);
+}
+/** Writes unsaved work to autosave now (before an app restart), so it is offered for recovery. */
+export async function flushAutosave() {
+  clearTimeout(timer);
+  if (editor.ui.dirty) await writeAutosave();
 }
 
 export interface Recovery { bytes: Uint8Array; savedAt: number; name: string }

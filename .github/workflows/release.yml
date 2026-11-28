@@ -1,0 +1,101 @@
+# Every push to main that touches the app builds a signed Windows installer and publishes it as the
+# latest GitHub release. Installed copies of Arctix Image find it through latest.json on their next
+# launch and offer to restart into it.
+#
+# One-time setup: add the repository secret TAURI_SIGNING_PRIVATE_KEY (Settings → Secrets and
+# variables → Actions) containing the private updater key. See docs/desktop.md.
+name: Release desktop app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'tools/birefnet/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+# Queue releases instead of cancelling one halfway through publishing.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  MODELS_TAG: models-birefnet-v1
+
+jobs:
+  models:
+    name: Publish model files (first run only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check for the models release
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$MODELS_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v7
+        if: steps.exists.outputs.found == 'false'
+        with:
+          python-version: '3.12'
+      - name: Build, verify and publish the patched BiRefNet models
+        if: steps.exists.outputs.found == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -r tools/birefnet/requirements.txt
+          python tools/birefnet/build.py
+          D=apps/image/public/models/birefnet-lite-1024
+          mkdir out
+          cp "$D/config.json" out/birefnet-lite-1024.config.json
+          cp "$D/preprocessor_config.json" out/birefnet-lite-1024.preprocessor_config.json
+          cp "$D/onnx/model.onnx" out/birefnet-lite-1024.model.onnx
+          cp "$D/onnx/model_fp16.onnx" out/birefnet-lite-1024.model_fp16.onnx
+          gh release create "$MODELS_TAG" out/* --repo "$GITHUB_REPOSITORY" --latest=false \
+            --title "Background-removal model files" \
+            --notes "BiRefNet-lite (MIT) with the WebGPU graph patch, built and verified bit-identical by tools/birefnet/build.py. Downloaded once by the desktop app on first use."
+
+  desktop:
+    name: Build and publish Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/image/src-tauri
+      # Install scripts aren't needed (native tools ship as optional packages) and only slow CI down.
+      - run: npm ci --ignore-scripts
+      - name: Set version 0.3.<run number>
+        shell: bash
+        run: |
+          node -e "const f='apps/image/src-tauri/tauri.conf.json', fs=require('fs'), j=JSON.parse(fs.readFileSync(f,'utf8')); j.version='0.3.'+process.env.GITHUB_RUN_NUMBER; fs.writeFileSync(f, JSON.stringify(j, null, 2));"
+      - run: npm run typecheck
+      - run: npm test
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        with:
+          projectPath: apps/image
+          tagName: v__VERSION__
+          releaseName: Arctix Image v__VERSION__
+          releaseBody: ${{ github.event.head_commit.message || 'Manual build' }}
+          releaseDraft: false
+          prerelease: false
