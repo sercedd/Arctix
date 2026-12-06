@@ -22,6 +22,17 @@ describe('parseProject', () => {
     expect([...imageAssetIds(project)].sort()).toEqual(['img1', 'mask1']);
   });
 
+  it('keeps mask refinement, clamps it, and drops zero or invalid values', () => {
+    const img = (mask: unknown) => ({ type: 'image', assetId: 'img1', width: 10, height: 10, mask });
+    const { project } = parseProject({ designs: [{ layers: [
+      img({ assetId: 'm', enabled: true, edge: 8, feather: 2.5, shift: -3, decontaminate: true }),
+      img({ assetId: 'm', enabled: true, edge: 999, feather: 0, shift: 'x', decontaminate: 'yes' }),
+    ] }] });
+    const [a, b] = project.designs[0].layers;
+    expect(a.type === 'image' && a.mask).toEqual({ assetId: 'm', enabled: true, edge: 8, feather: 2.5, shift: -3, decontaminate: true });
+    expect(b.type === 'image' && b.mask).toEqual({ assetId: 'm', enabled: true, edge: 40 });
+  });
+
   it('rejects input without designs', () => {
     expect(() => parseProject(null)).toThrow();
     expect(() => parseProject({ designs: [] })).toThrow();

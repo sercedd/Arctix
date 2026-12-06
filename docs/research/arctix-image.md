@@ -72,7 +72,9 @@ open (see *Next research*).
 | `.arctix` project files, autosave and crash recovery, undo and redo | Done |
 | Custom font import (TTF, OTF, WOFF, WOFF2), embedded in the project | Done |
 | Background removal (BiRefNet-lite, WebGPU, non-destructive mask) | Done in v0.2. See ADR 0002 for the measurements |
-| Masks, selections, brushes | Not started |
+| Mask refine brush (erase and restore, soft edges, quick-mask overlay) | Done after v0.2 |
+| Cut-out refinement: edge detail (guided filter), feather, shift edge, colour decontamination | Done in v0.3. Non-destructive settings on the layer's mask |
+| Selections, layer masks on any layer, clipping masks | Not started |
 | Adjustment layers (document-wide grade) | Not started. Vignette is a radial-gradient shape today |
 | Before and after split view | Partial. Hovering previews live; there is no split slider yet |
 | PSD import | Not started |
@@ -99,8 +101,9 @@ rebuilt locally and verified bit-identical, runs on WebGPU in about 6 s on a GTX
 community figure of about 3.4 s on fp16-capable GPUs was not verified here. Details are in
 `docs/adr/0002-background-removal.md`.
 
-**Desktop packaging.** The app is a static web build, so Tauri 2 (Rust is already installed) can
-wrap it later for file associations and native dialogs. Not done yet.
+**Desktop packaging.** Done in v0.3: a Tauri 2 Windows app with native file dialogs, a GitHub
+Actions release workflow and a signed self-updater. The background-removal models download from a
+GitHub release on first use.
 
 **Open-source building blocks in use:** React 19, Vite 8, fflate (MIT) for the project zip, and
 Fontsource packages of Anton, Bebas Neue, Montserrat and Inter (OFL-1.1) and Luckiest Guy
@@ -108,13 +111,13 @@ Fontsource packages of Anton, Bebas Neue, Montserrat and Inter (OFL-1.1) and Luc
 
 ## 8. Prioritised plan
 
-1. **Cut-out refinement:** feathering and choke for the whole mask, and edge-aware refining for hair. The refine brush shipped after v0.2, and background removal in v0.2.
-2. **Adjustment layers:** curves, levels, colour balance and LUT, applied to everything below.
-3. **Selection and masks:** layer masks, clipping masks, rectangle and lasso selection.
-4. **WebGL effects backend:** bevel and emboss, light rays, lens flare, displacement, faster blur.
-5. **Readability tools:** a contrast checker at sidebar size, and a safe-area overlay for the time badge.
-6. **Learning Center seed:** walkthroughs that match the shipped features only.
-7. **Desktop build via Tauri.**
+Done so far beyond v0.2: the refine brush, cut-out refinement and the Tauri desktop build.
+
+1. **Adjustment layers:** curves, levels, colour balance and LUT, applied to everything below.
+2. **Selection and masks:** layer masks, clipping masks, rectangle and lasso selection.
+3. **WebGL effects backend:** bevel and emboss, light rays, lens flare, displacement, faster blur.
+4. **Readability tools:** a contrast checker at sidebar size, and a safe-area overlay for the time badge.
+5. **Learning Center seed:** walkthroughs that match the shipped features only.
 
 ## 9. References
 
@@ -126,6 +129,7 @@ Fontsource packages of Anton, Bebas Neue, Montserrat and Inter (OFL-1.1) and Luc
 - MDN: [CanvasRenderingContext2D.letterSpacing](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/letterSpacing), [caniuse](https://caniuse.com/mdn-api_canvasrenderingcontext2d_letterspacing)
 - [imgly/background-removal-js](https://npmjs.com/package/@imgly/background-removal) (AGPL)
 - [onnx-community/BiRefNet_512x512-ONNX](https://huggingface.co/onnx-community/BiRefNet_512x512-ONNX), [birefnet-lite-1024-webgpu](https://huggingface.co/jiabins0303/birefnet-lite-1024-webgpu)
+- He, Sun and Tang, [Guided Image Filtering](https://kaiminghe.github.io/publications/pami12guidedfilter.pdf) (ECCV 2010, PAMI 2013): the edge-detail refinement in the cut-out panel.
 - [GraphiteEditor/Graphite](https://github.com/GraphiteEditor/Graphite) (Apache-2.0), [miniPaint](https://github.com/viliusle/miniPaint) (MIT)
 
 ## Next research (not yet done)

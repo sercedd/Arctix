@@ -1,7 +1,8 @@
 import { assets } from './assets';
 import { EFFECTS, blank, css, ctx2d } from './effects';
 import { liveMask } from './maskbrush';
-import { layerMatrix, type Design, type Effect, type ImageLayer, type Layer, type Paint, type TextLayer } from './model';
+import { decontaminate, refineAlpha } from './refine';
+import { layerMatrix, type Design, type Effect, type ImageLayer, type Layer, type LayerMask, type Paint, type TextLayer } from './model';
 
 /** Renders designs with Canvas 2D. Each layer is rasterised in document space, run through its effects, then composited. */
 
@@ -51,27 +52,67 @@ function paintStyle(g: CanvasRenderingContext2D, p: Paint, w: number, h: number)
   return grad;
 }
 
-// Masked versions of source images, keyed by image then mask asset. Images and masks never change once loaded.
+// Masked versions of source images, keyed by image then mask asset + refinement. Images and masks never change once
+// loaded. Each image keeps its few most recent versions, so dragging a refinement slider doesn't pile up full-size canvases.
 const maskedCache = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>();
+const KEEP_PER_IMAGE = 3;
 
-/** The layer's source image with its mask applied (the mask's alpha is stretched to the image size). */
+/** The layer's source image with its (refined) mask applied; the mask is stretched to the image size. */
 function maskedImage(l: ImageLayer): CanvasImageSource | undefined {
   const img = assets.image(l.assetId);
-  if (!img || !l.mask?.enabled) return img;
-  const mask = assets.image(l.mask.assetId);
+  const m = l.mask;
+  if (!img || !m?.enabled) return img;
+  const mask = assets.image(m.assetId);
   if (!mask) return img;
-  let byMask = maskedCache.get(img);
-  if (!byMask) maskedCache.set(img, (byMask = new Map()));
-  let c = byMask.get(l.mask.assetId);
-  if (!c) {
-    c = blank(img.naturalWidth, img.naturalHeight);
-    const g = ctx2d(c);
-    g.drawImage(img, 0, 0);
-    g.globalCompositeOperation = 'destination-in';
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(mask, 0, 0, c.width, c.height);
-    byMask.set(l.mask.assetId, c);
+  let byKey = maskedCache.get(img);
+  if (!byKey) maskedCache.set(img, (byKey = new Map()));
+  const key = `${m.assetId}|${m.edge ?? 0}|${m.feather ?? 0}|${m.shift ?? 0}|${m.decontaminate ? 1 : 0}`;
+  let c = byKey.get(key);
+  if (c) byKey.delete(key); // re-insert below as most recent
+  else {
+    c = applyMask(img, mask, m);
+    if (byKey.size >= KEEP_PER_IMAGE) byKey.delete(byKey.keys().next().value!);
   }
+  byKey.set(key, c);
+  return c;
+}
+
+function applyMask(img: HTMLImageElement, mask: HTMLImageElement, m: LayerMask): HTMLCanvasElement {
+  const W = img.naturalWidth, H = img.naturalHeight;
+  let alpha: CanvasImageSource = mask, fix: HTMLCanvasElement | null = null;
+  if (m.edge || m.feather || m.shift || m.decontaminate) {
+    // Refine at mask resolution, using the image scaled to the same size as the guide.
+    const w = mask.naturalWidth, h = mask.naturalHeight, k = w / W;
+    const small = ctx2d(blank(w, h));
+    small.imageSmoothingQuality = 'high';
+    small.drawImage(img, 0, 0, w, h);
+    const rgba = small.getImageData(0, 0, w, h).data;
+    const mc = blank(w, h), gm = ctx2d(mc);
+    gm.drawImage(mask, 0, 0);
+    const md = gm.getImageData(0, 0, w, h);
+    let a: Float32Array<ArrayBuffer> = new Float32Array(w * h);
+    for (let i = 0; i < a.length; i++) a[i] = md.data[i * 4 + 3] / 255;
+    a = refineAlpha(a, rgba, w, h, { edge: (m.edge ?? 0) * k, feather: (m.feather ?? 0) * k, shift: (m.shift ?? 0) * k });
+    for (let i = 0; i < a.length; i++) {
+      md.data.fill(255, i * 4, i * 4 + 3);
+      md.data[i * 4 + 3] = a[i] * 255;
+    }
+    gm.putImageData(md, 0, 0);
+    alpha = mc;
+    if (m.decontaminate) {
+      fix = blank(w, h);
+      ctx2d(fix).putImageData(new ImageData(decontaminate(rgba, a, w, h, Math.max(2, Math.round(Math.max(w, h) / 100))), w, h), 0, 0);
+    }
+  }
+  const c = blank(W, H), g = ctx2d(c);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0);
+  if (fix) {
+    g.globalCompositeOperation = 'source-atop';
+    g.drawImage(fix, 0, 0, W, H);
+  }
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(alpha, 0, 0, W, H);
   return c;
 }
 

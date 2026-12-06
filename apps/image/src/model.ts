@@ -45,8 +45,22 @@ export interface ImageLayer extends LayerBase {
   width: number;
   height: number;
   /** Non-destructive alpha mask (an image asset whose alpha is the matte), e.g. from background removal. */
-  mask?: { assetId: string; enabled: boolean };
+  mask?: LayerMask;
 }
+/** Refinement fields are applied at render time and left out when zero/false. Distances are in source-image pixels. */
+export interface LayerMask {
+  assetId: string;
+  enabled: boolean;
+  /** Edge-aware refine radius: the edge follows detail in the image, e.g. hair. */
+  edge?: number;
+  feather?: number;
+  /** Grow (+) or shrink (−) the cut-out. */
+  shift?: number;
+  /** Replace leftover background colour in semi-transparent edge pixels. */
+  decontaminate?: boolean;
+}
+export const MASK_LIMITS = { edge: [0, 40], feather: [0, 100], shift: [-50, 50] } as const;
+
 export interface TextLayer extends LayerBase {
   type: 'text';
   text: string;
@@ -185,7 +199,15 @@ function layer(v: unknown, warnings: string[]): Layer | null {
       if (typeof v.assetId !== 'string' || !ID.test(v.assetId)) { warnings.push(`Image layer "${b.name}" had no valid image and was removed.`); return null; }
       const img: ImageLayer = { ...b, type: 'image', assetId: v.assetId, width: num(v.width, 1, 1, MAX_DIMENSION * 4), height: num(v.height, 1, 1, MAX_DIMENSION * 4) };
       const m = v.mask;
-      if (isObj(m) && typeof m.assetId === 'string' && ID.test(m.assetId)) img.mask = { assetId: m.assetId, enabled: bool(m.enabled, true) };
+      if (isObj(m) && typeof m.assetId === 'string' && ID.test(m.assetId)) {
+        const mask: LayerMask = { assetId: m.assetId, enabled: bool(m.enabled, true) };
+        for (const k of ['edge', 'feather', 'shift'] as const) {
+          const v = num(m[k], 0, ...MASK_LIMITS[k]);
+          if (v) mask[k] = v;
+        }
+        if (m.decontaminate === true) mask.decontaminate = true;
+        img.mask = mask;
+      }
       return img;
     }
     case 'text': {

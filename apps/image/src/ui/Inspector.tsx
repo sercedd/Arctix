@@ -4,7 +4,7 @@ import { bgState, gpuSupport, MODEL_MB, removeBackground } from '../bgremove';
 import { BRUSH_LIMITS, brush } from '../maskbrush';
 import type { Dtype } from '../bgremove/protocol';
 import { EFFECTS, EFFECT_LIST } from '../effects';
-import { BLEND_MODES, makeEffect, type Effect, type ImageLayer, type Layer, type Paint, type ParamValue } from '../model';
+import { BLEND_MODES, makeEffect, type Effect, type ImageLayer, type Layer, type LayerMask, MASK_LIMITS, type Paint, type ParamValue } from '../model';
 import { FONTS } from '../presets';
 import { editor, useEditor } from '../store';
 import { ColorField, Icon, NumberField, Row, Select, toast } from './controls';
@@ -111,7 +111,7 @@ function CutoutProps({ layer: l }: { layer: ImageLayer }) {
       const asset = await assets.addImage(await removeBackground(img, l.id), 'image/png');
       // The layer may have been deleted while the model ran.
       if (!editor.design.layers.some((x) => x.id === l.id)) return;
-      editor.updateLayer(l.id, { mask: { assetId: asset.id, enabled: true } } as Partial<Layer>);
+      editor.updateLayer(l.id, (x) => ({ ...x, mask: { ...(x as ImageLayer).mask, assetId: asset.id, enabled: true } }) as Layer);
       toast(`Background removed in ${((bgState.get().lastMs ?? 0) / 1000).toFixed(1)} s`);
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -132,6 +132,7 @@ function CutoutProps({ layer: l }: { layer: ImageLayer }) {
           <button className="btn xs" onClick={() => editor.updateLayer(l.id, (x) => { const { mask: _, ...rest } = x as ImageLayer; return rest as Layer; })}>Delete</button>
         </Row>
       )}
+      {l.mask?.enabled && <RefineControls layer={l} mask={l.mask} />}
       <button className={`btn cutout-btn ${l.mask ? '' : 'primary'}`} disabled={busy || dtype === null} onClick={run}>{label}</button>
       {mine && bg.phase === 'downloading' && bg.total > 0 && <progress className="bar" max={bg.total} value={bg.loaded} />}
       {mine && bg.phase === 'running' && <progress className="bar" />}
@@ -150,6 +151,24 @@ function CutoutProps({ layer: l }: { layer: ImageLayer }) {
         </p>
       )}
     </>
+  );
+}
+
+function RefineControls({ layer: l, mask: m }: { layer: ImageLayer; mask: LayerMask }) {
+  // Slider drags coalesce into one undo step per field.
+  const set = (patch: Partial<LayerMask>, field: string) => editor.updateLayer(l.id, { mask: { ...m, ...patch } } as Partial<Layer>, `${l.id}:mask-${field}`);
+  const L = MASK_LIMITS;
+  return (
+    <div className="brush-controls">
+      <NumberField label="Edge detail" value={m.edge ?? 0} min={L.edge[0]} max={L.edge[1]} unit="px" onChange={(edge) => set({ edge }, 'edge')} />
+      <NumberField label="Feather" value={m.feather ?? 0} min={L.feather[0]} max={L.feather[1]} step={0.5} unit="px" onChange={(feather) => set({ feather }, 'feather')} />
+      <NumberField label="Shift edge" value={m.shift ?? 0} min={L.shift[0]} max={L.shift[1]} unit="px" onChange={(shift) => set({ shift }, 'shift')} />
+      <Row label="">
+        <label className="check"><input type="checkbox" checked={!!m.decontaminate}
+          onChange={(e) => editor.updateLayer(l.id, { mask: { ...m, decontaminate: e.target.checked } } as Partial<Layer>)} /> Decontaminate colours</label>
+      </Row>
+      <p className="hint">Edge detail makes the cut follow fine detail in the photo, such as hair. Shift edge grows (+) or shrinks (−) the cut-out. Decontaminate removes leftover background colour from soft edges.</p>
+    </div>
   );
 }
 

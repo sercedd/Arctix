@@ -162,7 +162,8 @@ export function endStroke(): Promise<void> {
       if (!b) throw new Error('Could not encode the mask.');
       const asset = await assets.addImage(new Uint8Array(await b.arrayBuffer()), 'image/png');
       if (editor.design.layers.some((x) => x.id === lv.layerId)) {
-        editor.updateLayer(lv.layerId, { mask: { assetId: asset.id, enabled: true } } as Partial<ImageLayer>);
+        // Keep the layer's refinement settings; only the painted matte changes.
+        editor.updateLayer(lv.layerId, (x) => ({ ...x, mask: { ...(x as ImageLayer).mask, assetId: asset.id, enabled: true } }) as ImageLayer);
       }
       lv.assetId = asset.id;
     } finally {
